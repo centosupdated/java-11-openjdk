@@ -189,14 +189,25 @@
 
 # New Version-String scheme-style defines
 %global majorver 11
-%global securityver ea
+%global securityver 1
+# Used via new version scheme. JDK 11 was
+# GA'ed in September 2018 => 18.9
+%global vendor_version_string 18.9
+# Add LTS designator for RHEL builds
+%if 0%{?rhel}
+  %global lts_designator "LTS"
+  %global lts_designator_zip -%{lts_designator}
+%else
+  %global lts_designator ""
+  %global lts_designator_zip ""
+%endif
 
 # Standard JPackage naming and versioning defines
 %global origin          openjdk
 %global origin_nice     OpenJDK
 %global top_level_dir_name   %{origin}
 %global minorver        0
-%global buildver        28
+%global buildver        13
 # priority must be 7 digits in total
 # setting to 1, so debug ones can have 0
 %global priority        00000%{minorver}1
@@ -212,7 +223,8 @@
 # output dir stub
 %global buildoutputdir() %{expand:openjdk/build%1}
 # we can copy the javadoc to not arched dir, or make it not noarch
-%global uniquejavadocdir()    %{expand:%{fullversion}%1}
+# javadoc is no longer noarch, as it have aot on only some arches
+%global uniquejavadocdir()    %{expand:%{fullversion}.%{_arch}%1}
 # main id and dir of this jdk
 %global uniquesuffix()        %{expand:%{fullversion}.%{_arch}%1}
 
@@ -347,7 +359,11 @@ alternatives \\
 %endif
   --slave %{_bindir}/jlink jlink %{sdkbindir %%1}/jlink \\
   --slave %{_bindir}/jmod jmod %{sdkbindir %%1}/jmod \\
+%ifarch %{jit_arches}
+%ifnarch s390x
   --slave %{_bindir}/jhsdb jhsdb %{sdkbindir %%1}/jhsdb \\
+%endif
+%endif
   --slave %{_bindir}/jar jar %{sdkbindir %%1}/jar \\
   --slave %{_bindir}/jarsigner jarsigner %{sdkbindir %%1}/jarsigner \\
   --slave %{_bindir}/javadoc javadoc %{sdkbindir %%1}/javadoc \\
@@ -698,13 +714,13 @@ OrderWithRequires: %{name}-headless%1%{?_isa} = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}-%{origin}%1 = %{epoch}:%{version}-%{release}
 
 # Standard JPackage base provides
-Provides: jre = %{javaver}%1
-Provides: jre-%{origin}%1 = %{epoch}:%{version}-%{release}
+#Provides: jre = %{javaver}%1
+#Provides: jre-%{origin}%1 = %{epoch}:%{version}-%{release}
 Provides: jre-%{javaver}%1 = %{epoch}:%{version}-%{release}
 Provides: jre-%{javaver}-%{origin}%1 = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}%1 = %{epoch}:%{version}-%{release}
-Provides: java-%{origin}%1 = %{epoch}:%{version}-%{release}
-Provides: java%1 = %{epoch}:%{javaver}
+#Provides: java-%{origin}%1 = %{epoch}:%{version}-%{release}
+#Provides: java%1 = %{epoch}:%{javaver}
 }
 
 %global java_headless_rpo() %{expand:
@@ -737,14 +753,14 @@ Requires(postun):   chkconfig >= 1.7
 # rhel7 do not have week depndencies
 
 # Standard JPackage base provides
-Provides: jre-headless%1 = %{epoch}:%{javaver}
+#Provides: jre-headless%1 = %{epoch}:%{javaver}
 Provides: jre-%{javaver}-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
-Provides: jre-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
+#Provides: jre-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
 Provides: jre-%{javaver}-headless%1 = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}-headless%1 = %{epoch}:%{version}-%{release}
-Provides: java-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
-Provides: java-headless%1 = %{epoch}:%{javaver}
+#Provides: java-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
+#Provides: java-headless%1 = %{epoch}:%{javaver}
 
 # https://bugzilla.redhat.com/show_bug.cgi?id=1312019
 Provides: /usr/bin/jjs
@@ -829,7 +845,7 @@ Provides: java-%{javaver}-%{origin}-src%1 = %{epoch}:%{version}-%{release}
 
 Name:    java-%{javaver}-%{origin}
 Version: %{newjavaver}.%{buildver}
-Release: 7%{?dist}
+Release: 3%{?dist}
 # java-1.5.0-ibm from jpackage.org set Epoch to 1 for unknown reasons
 # and this change was brought into RHEL-4. java-1.5.0-ibm packages
 # also included the epoch in their virtual provides. This created a
@@ -864,7 +880,7 @@ URL:      http://openjdk.java.net/
 
 # to regenerate source0 (jdk) and source8 (jdk's taspets) run update_package.sh
 # update_package.sh contains hard-coded repos, revisions, tags, and projects to regenerate the source archives
-Source0: shenandoah-jdk%{majorver}-shenandoah-jdk-%{majorver}+%{buildver}.tar.xz
+Source0: shenandoah-jdk%{majorver}-shenandoah-jdk-%{newjavaver}+%{buildver}.tar.xz
 Source8: systemtap_3.2_tapsets_hg-icedtea8-9d464368e06d.tar.xz
 
 # Desktop files. Adapted from IcedTea
@@ -915,6 +931,24 @@ Patch7:    RHBZ-1630996-JDK-8210858-workaround-disable-aarch64-intrinsic-log.pat
 # OpenJDK specific patches
 #
 #############################################
+
+# 8210416, RHBZ#1632174: [linux] Poor StrictMath performance due to non-optimized compilation
+Patch8:    JDK-8210416-RHBZ-1632174-fdlibm-opt-fix.patch
+# 8210425, RHBZ#1632174: [x86] sharedRuntimeTrig/sharedRuntimeTrans compiled without optimization
+Patch9:    JDK-8210425-RHBZ-1632174-sharedRuntimeTrig-opt-fix.patch
+
+#############################################
+#
+# JDK 9+ only patches
+#
+#############################################
+
+# 8210647, RHBZ#1632174: libsaproc is being compiled without optimization
+Patch10:    JDK-8210647-RHBZ-1632174-libsaproc-opt-fix.patch
+# 8210761, RHBZ#1632174: libjsig is being compiled without optimization
+Patch11:    JDK-8210761-RHBZ-1632174-libjsig-opt-fix.patch
+# 8210703, RHBZ#1632174: vmStructs.cpp compiled with -O0
+Patch12:    JDK-8210703-RHBZ-1632174-vmStructs-opt-fix.patch
 
 
 BuildRequires: autoconf
@@ -1086,7 +1120,7 @@ class library source code for use by IDE indexers and debuggers.
 
 %if %{include_debug_build}
 %package src-debug
-Summary: %{origin_nice} Source Bundle %{for_debug}
+Summary: %{origin_nice} Source Bundle %{majorver} %{for_debug}
 Group:   Development/Languages
 
 %{java_src_rpo -- %{debug_suffix_unquoted}}
@@ -1182,6 +1216,11 @@ pushd %{top_level_dir_name}
 %patch5 -p1
 %patch6 -p1
 %patch7 -p1
+%patch8 -p1
+%patch9 -p1
+%patch10 -p1
+%patch11 -p1
+%patch12 -p1
 
 popd # openjdk
 
@@ -1282,8 +1321,9 @@ bash ../configure \
     --with-jobs=1 \
 %endif
     --with-version-build=%{buildver} \
-    --with-version-pre="ea" \
-    --with-version-opt="" \
+    --with-version-pre="" \
+    --with-version-opt=%{lts_designator} \
+    --with-vendor-version-string="%{vendor_version_string}" \
     --with-boot-jdk=/usr/lib/jvm/java-11-openjdk \
     --with-debug-level=$debugbuild \
     --with-native-debug-symbols=internal \
@@ -1300,6 +1340,9 @@ bash ../configure \
     --with-extra-ldflags="%{ourldflags}" \
     --with-num-cores="$NUM_PROC" \
     --disable-javac-server \
+%ifarch x86_64
+    --with-jvm-features=zgc \
+%endif
     --disable-warnings-as-errors
 
 make \
@@ -1499,7 +1542,7 @@ popd
 # Install Javadoc documentation
 install -d -m 755 $RPM_BUILD_ROOT%{_javadocdir}
 cp -a %{buildoutputdir $suffix}/images/docs $RPM_BUILD_ROOT%{_javadocdir}/%{uniquejavadocdir $suffix}
-cp -a %{buildoutputdir $suffix}/bundles/jdk-%{majorver}-ea+%{buildver}-docs.zip  $RPM_BUILD_ROOT%{_javadocdir}/%{uniquejavadocdir $suffix}.zip
+cp -a %{buildoutputdir $suffix}/bundles/jdk-%{newjavaver}+%{buildver}%{lts_designator_zip}-docs.zip  $RPM_BUILD_ROOT%{_javadocdir}/%{uniquejavadocdir $suffix}.zip
 
 # Install icons and menu entries
 for s in 16 24 32 48 ; do
@@ -1716,21 +1759,81 @@ require "copy_jdk_configs.lua"
 
 
 %changelog
-* Fri Sep 21 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.ea.28-7
+* Wed Oct 24 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.1.13-3
+- Bump release for rebuild.
+
+* Thu Oct 18 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.1.13-2
+- Use LTS designator in version output for RHEL.
+
+* Thu Oct 18 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.1.13-1
+- Update to October 2018 CPU release, 11.0.1+13.
+
+* Wed Oct 17 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.0.28-2
+- Use --with-vendor-version-string=18.9 so as to show original
+  GA date for the JDK.
+
+* Fri Sep 28 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.0.28-1
+- Identify as GA version and no longer as early access (EA).
+- JDK 11 has been released for GA on 2018-09-25.
+
+* Fri Sep 28 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.ea.28-9
+- Rework changes from 1:11.0.ea.22-6. RHBZ#1632174 supercedes
+  RHBZ-1624122.
+- Add patch, JDK-8210416-RHBZ-1632174-fdlibm-opt-fix.patch, so as to
+  optimize compilation of fdlibm library.
+- Add patch, JDK-8210425-RHBZ-1632174-sharedRuntimeTrig-opt-fix.patch, so
+  as to optimize compilation of sharedRuntime{Trig,Trans}.cpp
+- Add patch, JDK-8210647-RHBZ-1632174-libsaproc-opt-fix.patch, so as to
+  optimize compilation of libsaproc (extra c flags won't override
+  optimization).
+- Add patch, JDK-8210761-RHBZ-1632174-libjsig-opt-fix.patch, so as to
+  optimize compilation of libjsig.
+- Add patch, JDK-8210703-RHBZ-1632174-vmStructs-opt-fix.patch, so as to
+  optimize compilation of vmStructs.cpp (part of libjvm.so).
+- Reinstate filtering of opt flags coming from redhat-rpm-config.
+
+* Thu Sep 27 2018 Jiri Vanek <jvanek@redhat.com> - 1:11.0.ea.28-8
+- removed version less provides
+- javadocdir moved to arched dir as it is no longer noarch
+- Resolves: rhbz#1570856
+
+* Thu Sep 20 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.ea.28-6
 - Add patch, RHBZ-1630996-JDK-8210858-workaround-disable-aarch64-intrinsic-log.patch,
   so as to disable log math intrinsic on aarch64. Work-around for
   JDK-8210858
 - Resolves: rhbz#1570856
 
-* Fri Sep 14 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.ea.28-6
+* Thu Sep 13 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.ea.28-5
 - Add patch, RHBZ-1628612-JDK-8210461-workaround-disable-aarch64-intrinsic.patch,
   so as to disable dsin/dcos math intrinsics on aarch64. Work-around for
   JDK-8210461.
 - Resolves: rhbz#1570856
 
+* Wed Sep 12 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.ea.22-6
+- Add patch, JDK-8210416-RHBZ-1624122-fdlibm-opt-fix.patch, so as to
+  optimize compilation of fdlibm library.
+- Add patch, JDK-8210425-RHBZ-1624122-sharedRuntimeTrig-opt-fix.patch, so
+  as to optimize compilation of sharedRuntime{Trig,Trans}.cpp
+- Add patch, JDK-8210647-RHBZ-1624122-libsaproc-opt-fix.patch, so as to
+  optimize compilation of libsaproc (extra c flags won't override
+  optimization).
+- Add patch, JDK-8210703-RHBZ-1624122-vmStructs-opt-fix.patch, so as to
+  optimize compilation of vmStructs.cpp (part of libjvm.so).
+- No longer filter -O flags from C flags coming from
+  redhat-rpm-config.
+- Resolves: RHBZ#1570856
+
+* Mon Sep 10 2018 Jiri Vanek <jvanek@redhat.com> - 1:11.0.ea.28-4
+- link to jhsdb followed its file to ifarch jit_arches ifnarch s390x
+- Resolves: rhbz#1570856
+
 * Fri Sep 7 2018 Jiri Vanek <jvanek@redhat.com> - 1:11.0.ea.28-4
 - modified to build by itself
 - Resolves: rhbz#1570856
+
+* Fri Sep 7 2018 Severin Gehwolf <sgehwolf@redhat.com> - 1:11.0.ea.28-3
+- Enable ZGC on x86_64.
+- Resolves: RHBZ#1570856
 
 * Wed Sep 5 2018 Jiri Vanek <jvanek@redhat.com> - 1:11.0.ea.28-2
 - jfr/*jfc files listed for all arches
@@ -1747,6 +1850,10 @@ require "copy_jdk_configs.lua"
 - Adjust system NSS patch, RHBZ-1565658-system-nss-SunEC.patch, so
   as to filter -Wl,--as-needed from linker flags. Fixes FTBFS issue.
 - Resolves: rhbz#1570856
+
+* Tue Aug 28 2018 Jiri Vanek <jvanek@redhat.com> - 1:11.0.ea.22-6
+- dissabled accessibility, fixed provides for main package's debug variant
+- Resolves: RHBZ#1570856
 
 * Mon Aug 27 2018 Jiri Vanek <jvanek@redhat.com> - 1:11.0.ea.22-8
 - jfr/*jfc files listed for all arches
