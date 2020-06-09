@@ -212,7 +212,7 @@
 
 # New Version-String scheme-style defines
 %global majorver 11
-%global securityver 7
+%global securityver 8
 # buildjdkver is usually same as %%{majorver},
 # but in time of bootstrap of next jdk, it is majorver-1, 
 # and this it is better to change it here, on single place
@@ -237,9 +237,9 @@
 %global origin_nice     OpenJDK
 %global top_level_dir_name   %{origin}
 %global minorver        0
-%global buildver        10
-%global rpmrelease      3
-#%%global tagsuffix      ""
+%global buildver        1
+%global rpmrelease      1
+#%%global tagsuffix     %%{nil}
 # priority must be 8 digits in total; untill openjdk 1.8 we were using 18..... so when moving to 11 we had to add another digit
 %if %is_system_jdk
 %global priority %( printf '%02d%02d%02d%02d' %{majorver} %{minorver} %{securityver} %{buildver} )
@@ -255,7 +255,7 @@
 # Release will be (where N is usually a number starting at 1):
 # - 0.N%%{?extraver}%%{?dist} for EA releases,
 # - N%%{?extraver}{?dist} for GA releases
-%global is_ga           1
+%global is_ga           0
 %if %{is_ga}
 %global ea_designator ""
 %global ea_designator_zip ""
@@ -1079,8 +1079,6 @@ Patch1001: rh1655466-global_crypto_and_fips.patch
 # Shenandoah specific patches
 #
 #############################################
-# JDK-8237396: JvmtiTagMap::weak_oops_do() should not trigger barriers
-Patch10: jdk8237396-avoid_triggering_barriers.patch
 
 # Currently empty
 
@@ -1108,8 +1106,6 @@ Patch8: s390-8214206_fix.patch
 # JDK 9+ only patches
 #
 #############################################
-# JDK-8228407: JVM crashes with shared archive file mismatch
-Patch9: jdk8228407-shared_archive_crash.patch
 
 BuildRequires: autoconf
 BuildRequires: automake
@@ -1360,8 +1356,6 @@ pushd %{top_level_dir_name}
 %patch6 -p1
 %patch7 -p1
 %patch8 -p1
-%patch9 -p1
-%patch10 -p1
 popd # openjdk
 
 %patch1000
@@ -1911,6 +1905,12 @@ require "copy_jdk_configs.lua"
 %endif
 
 %changelog
+* Sun May 10 2020 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.8.1-0.1.ea
+- Update to shenandoah-jdk-11.0.8+1 (EA)
+- Switch to EA mode for 11.0.8 pre-release builds.
+- Drop JDK-8237396 & JDK-8228407 backports now applied upstream.
+- Resolves: rhbz#1838811
+
 * Wed Apr 22 2020 Andrew John Hughes <gnu.andrew@redhat.com> - 1:11.0.7.10-3
 - Bump release number for RHEL 8.3.0.
 - Resolves: rhbz#1810557
