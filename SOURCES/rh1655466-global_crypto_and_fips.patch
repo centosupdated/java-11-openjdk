@@ -1,6 +1,6 @@
 diff --git a/src/java.base/share/classes/javopenjdk.orig///security/Security.java openjdk///src/java.base/share/classes/java/security/Security.java
---- openjdk.orig///src/java.base/share/classes/java/security/Security.java
-+++ openjdk///src/java.base/share/classes/java/security/Security.java
+--- openjdk.orig/src/java.base/share/classes/java/security/Security.java
++++ openjdk/src/java.base/share/classes/java/security/Security.java
 @@ -196,26 +196,8 @@
          if (disableSystemProps == null &&
              "true".equalsIgnoreCase(props.getProperty
@@ -32,7 +32,7 @@ diff --git a/src/java.base/share/classes/javopenjdk.orig///security/Security.jav
 diff --git a/src/java.base/share/classes/javopenjdk.orig///security/SystemConfigurator.java openjdk///src/java.base/share/classes/java/security/SystemConfigurator.java
 new file mode 100644
 --- /dev/null
-+++ openjdk///src/java.base/share/classes/java/security/SystemConfigurator.java
++++ openjdk/src/java.base/share/classes/java/security/SystemConfigurator.java
 @@ -0,0 +1,151 @@
 +/*
 + * Copyright (c) 2019, Red Hat, Inc.
@@ -174,7 +174,7 @@ new file mode 100644
 +     * and the com.redhat.fips property is true.
 +     */
 +    private static boolean enableFips() throws Exception {
-+        boolean fipsEnabled = Boolean.valueOf(System.getProperty("com.redhat.fips", "false"));
++        boolean fipsEnabled = Boolean.valueOf(System.getProperty("com.redhat.fips", "true"));
 +        if (fipsEnabled) {
 +            String cryptoPoliciesConfig = new String(Files.readAllBytes(Path.of(CRYPTO_POLICIES_CONFIG)));
 +            if (sdebug != null) { sdebug.println("Crypto config:\n" + cryptoPoliciesConfig); }
@@ -186,8 +186,8 @@ new file mode 100644
 +    }
 +}
 diff --git openjdk.orig///src/java.base/share/conf/security/java.security openjdk///src/java.base/share/conf/security/java.security
---- openjdk.orig///src/java.base/share/conf/security/java.security
-+++ openjdk///src/java.base/share/conf/security/java.security
+--- openjdk.orig/src/java.base/share/conf/security/java.security
++++ openjdk/src/java.base/share/conf/security/java.security
 @@ -87,6 +87,14 @@
  #security.provider.tbd=SunPKCS11 ${java.home}/lib/security/nss.cfg
  
