@@ -250,6 +250,11 @@
   %global lts_designator_zip ""
 %endif
 
+# Define vendor information used by OpenJDK
+%global vendor "Oracle Corporation"
+%global vendor_url "https://openjdk.java.net/"
+%global vendor_bug_url "https://bugreport.java.com/bugreport/"
+
 # Define IcedTea version used for SystemTap tapsets and desktop file
 %global icedteaver      3.15.0
 
@@ -259,7 +264,7 @@
 %global top_level_dir_name   %{origin}
 %global minorver        0
 %global buildver        10
-%global rpmrelease      1
+%global rpmrelease      4
 #%%global tagsuffix     %%{nil}
 # priority must be 8 digits in total; untill openjdk 1.8 we were using 18..... so when moving to 11 we had to add another digit
 %if %is_system_jdk
@@ -1120,6 +1125,9 @@ Source14: TestECDSA.java
 # nss fips configuration file
 Source15: nss.fips.cfg.in
 
+# Ensure vendor settings are correct
+Source16: CheckVendor.java
+
 ############################################
 #
 # RPM/distribution specific patches
@@ -1138,6 +1146,8 @@ Patch1001: rh1655466-global_crypto_and_fips.patch
 Patch1002: rh1818909-fips_default_keystore_type.patch
 # RH1582504: Use RSA as default for keytool, as DSA is disabled in all crypto policies except LEGACY
 Patch1003: rh1842572-rsa_default_for_keytool.patch
+# RH1860986: Disable TLSv1.3 with the NSS-FIPS provider until PKCS#11 v3.0 support is available
+Patch1004: rh1860986-disable_tlsv1.3_in_fips_mode.patch
 
 #############################################
 #
@@ -1165,6 +1175,20 @@ Patch6:    rh1566890-CVE_2018_3639-speculative_store_bypass.patch
 Patch7: pr3695-toggle_system_crypto_policy.patch
 # S390 ambiguous log2_intptr call
 Patch8: s390-8214206_fix.patch
+# JDK-8252258, RH1868406: [11u] JDK-8242154 changes the default vendor
+Patch10: jdk8252258-rh1868406-fix_bad_vendor.patch
+
+#############################################
+#
+# Patches appearing in 11.0.9
+#
+# This section includes patches which are present
+# in the listed OpenJDK 11u release and should be
+# able to be removed once that release is out
+# and used by this RPM.
+#############################################
+# JDK-8251117, RH1860990: Cannot check P11Key size in P11Cipher and P11AEADCipher
+Patch9: jdk8251117-rh1860990-pkcs11_key_length.patch
 
 #############################################
 #
@@ -1533,12 +1557,15 @@ pushd %{top_level_dir_name}
 %patch6 -p1
 %patch7 -p1
 %patch8 -p1
+%patch9 -p1
+%patch10 -p1
 popd # openjdk
 
 %patch1000
 %patch1001
 %patch1002
 %patch1003
+%patch1004
 
 # Extract systemtap tapsets
 %if %{with_systemtap}
@@ -1736,6 +1763,10 @@ $JAVA_HOME/bin/java --add-opens java.base/javax.crypto=ALL-UNNAMED TestCryptoLev
 # Check ECC is working
 $JAVA_HOME/bin/javac -d . %{SOURCE14}
 $JAVA_HOME/bin/java $(echo $(basename %{SOURCE14})|sed "s|\.java||")
+
+# Check correct vendor values have been set
+$JAVA_HOME/bin/javac -d . %{SOURCE16}
+$JAVA_HOME/bin/java $(echo $(basename %{SOURCE16})|sed "s|\.java||") %{vendor} %{vendor_url} %{vendor_bug_url}
 
 # Check debug symbols in static libraries (smoke test)
 export STATIC_LIBS_HOME=$(pwd)/%{buildoutputdir -- $suffix}/images/%{static_libs_image}
@@ -2181,6 +2212,19 @@ end
 %endif
 
 %changelog
+* Tue Aug 25 2020 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.8.10-4
+- Disable TLSv1.3 when the FIPS crypto policy and the NSS-FIPS provider are in use.
+- Resolves: rhbz#1860986
+
+* Tue Aug 25 2020 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.8.10-3
+- Add JDK-8252258 to return default vendor to the original value of 'Oracle Corporation'
+- Include a test in the RPM to check the build has the correct vendor information.
+- Resolves: rhbz#1868406
+
+* Tue Aug 25 2020 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.8.10-2
+- Backport JDK-8251117 to allow key length to be retrieved from PKCS#11 FIPS keys
+- Resolves: rhbz#1860990
+
 * Sat Jul 11 2020 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.8.10-1
 - Update to shenandoah-jdk-11.0.8+10 (GA)
 - Switch to GA mode for final release.
