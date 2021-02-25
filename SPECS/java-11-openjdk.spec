@@ -310,8 +310,8 @@
 %global origin          openjdk
 %global origin_nice     OpenJDK
 %global top_level_dir_name   %{origin}
-%global buildver        1
-%global rpmrelease      1
+%global buildver        9
+%global rpmrelease      2
 #%%global tagsuffix     %%{nil}
 # Priority must be 8 digits in total; up to openjdk 1.8, we were using 18..... so when we moved to 11, we had to add another digit
 %if %is_system_jdk
@@ -340,7 +340,7 @@
 # Release will be (where N is usually a number starting at 1):
 # - 0.N%%{?extraver}%%{?dist} for EA releases,
 # - N%%{?extraver}{?dist} for GA releases
-%global is_ga           0
+%global is_ga           1
 %if %{is_ga}
 %global ea_designator ""
 %global ea_designator_zip ""
@@ -981,6 +981,8 @@ Requires: copy-jdk-configs >= 3.3
 OrderWithRequires: copy-jdk-configs
 # for printing support
 Requires: cups-libs
+# for FIPS PKCS11 provider
+Requires: nss
 # Post requires alternatives to install tool alternatives
 Requires(post):   %{_sbindir}/alternatives
 # in version 1.7 and higher for --family switch
@@ -1224,8 +1226,6 @@ Patch11: rh1868754-pkcs11_cancel_on_failure.patch
 # able to be removed once that release is out
 # and used by this RPM.
 #############################################
-# JDK-8250861, RH1895274: Crash in MinINode::Ideal(PhaseGVN*, bool)
-Patch12: jdk8250861-rh1895274-crash_in_MinINode_Ideal.patch
 
 BuildRequires: autoconf
 BuildRequires: automake
@@ -1588,7 +1588,6 @@ pushd %{top_level_dir_name}
 %patch4 -p1
 %patch7 -p1
 %patch11 -p1
-%patch12 -p1
 popd # openjdk
 
 %patch1000
@@ -2259,6 +2258,23 @@ end
 %endif
 
 %changelog
+* Sun Jan 17 2021 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.10.0.9-2
+- Add explicit runtime dependency on NSS for the PKCS11 provider in FIPS mode
+- Resolves: rhbz#1894083
+
+* Fri Jan 15 2021 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.10.0.9-1
+- Update to jdk-11.0.10.0+9
+- Update release notes to 11.0.10.0+9
+- Switch to GA mode for final release.
+- Resolves: rhbz#1908972
+
+* Thu Jan 14 2021 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.10.0.8-0.1.ea
+- Update to jdk-11.0.10.0+8
+- Update release notes to 11.0.10.0+8.
+- Update tarball generation script to use PR3818 which handles JDK-8171279 changes
+- Drop JDK-8250861 as applied upstream.
+- Resolves: rhbz#1903908
+
 * Tue Jan 12 2021 Andrew John Hughes <gnu.andrew@redhat.com> - 1:11.0.10.0.1-0.1.ea
 - Update to jdk-11.0.10.0+1
 - Update release notes to 11.0.10.0+1
