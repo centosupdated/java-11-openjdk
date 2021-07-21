@@ -338,8 +338,8 @@
 %global origin_nice     OpenJDK
 %global top_level_dir_name   %{origin}
 %global top_level_dir_name_backup %{top_level_dir_name}-backup
-%global buildver        1
-%global rpmrelease      3
+%global buildver        2
+%global rpmrelease      0
 #%%global tagsuffix     %%{nil}
 # Priority must be 8 digits in total; up to openjdk 1.8, we were using 18..... so when we moved to 11, we had to add another digit
 %if %is_system_jdk
@@ -2361,6 +2361,11 @@ end
 %endif
 
 %changelog
+* Fri Jul 02 2021 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.12.0.2-0.0.ea
+- Update to jdk-11.0.12.0+2
+- Update release notes to 11.0.12.0+2
+- Resolves: rhbz#1967374
+
 * Wed Jun 30 2021 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.12.0.1-0.3.ea
 - Remove explicit compiler flags which should be handled by the upstream build
   (-std=gnu++98, -fno-delete-null-pointer-checks, -fno-lifetime-dse)
