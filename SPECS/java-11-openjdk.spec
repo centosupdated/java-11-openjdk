@@ -297,8 +297,8 @@
 # New Version-String scheme-style defines
 %global featurever 11
 %global interimver 0
-%global updatever 14
-%global patchver 1
+%global updatever 15
+%global patchver 0
 # If you bump featurever, you must bump also vendor_version_string
 # Used via new version scheme. JDK 11 was
 # GA'ed in September 2018 => 18.9
@@ -344,7 +344,7 @@
 %global origin_nice     OpenJDK
 %global top_level_dir_name   %{origin}
 %global top_level_dir_name_backup %{top_level_dir_name}-backup
-%global buildver        1
+%global buildver        9
 %global rpmrelease      2
 #%%global tagsuffix     %%{nil}
 # Priority must be 8 digits in total; up to openjdk 1.8, we were using 18..... so when we moved to 11, we had to add another digit
@@ -1269,13 +1269,15 @@ Patch8: jdk8275535-rh2053256-ldap_auth.patch
 
 #############################################
 #
-# Patches appearing in 11.0.13
+# Patches appearing in 11.0.15
 #
 # This section includes patches which are present
 # in the listed OpenJDK 11u release and should be
 # able to be removed once that release is out
 # and used by this RPM.
 #############################################
+# JDK-8284920: Incorrect Token type causes XPath expression to return empty result
+Patch9: jdk8284920-incorrect_token_type.patch
 
 BuildRequires: autoconf
 BuildRequires: automake
@@ -1666,6 +1668,7 @@ pushd %{top_level_dir_name}
 %patch3 -p1
 %patch4 -p1
 %patch7 -p1
+%patch9 -p1
 popd # openjdk
 
 %patch1000
@@ -2461,6 +2464,28 @@ end
 %endif
 
 %changelog
+* Sat Apr 16 2022 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.15.0.9-2
+- Add JDK-8284920 fix for XPath regression
+- Related: rhbz#2073422
+
+* Fri Apr 15 2022 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.15.0.9-2
+- Remove security items from release notes that were only in 17u and N/A for 11u
+- Related: rhbz#2073422
+
+* Wed Apr 13 2022 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.15.0.9-1
+- Update to jdk-11.0.15.0+9
+- Update release notes to 11.0.15.0+9
+- Switch to GA mode for release
+- ** This tarball is embargoed until 2022-04-19 @ 1pm PT. **
+- Resolves: rhbz#2073422
+
+* Tue Apr 12 2022 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.15.0.8-0.1.ea
+- Update to jdk-11.0.15.0+8
+- Update release notes to 11.0.15.0+8
+- Switch to EA mode for 11.0.15 pre-release builds.
+- Rebase RH1996182 FIPS patch after JDK-8254410
+- Related: rhbz#2073422
+
 * Wed Feb 23 2022 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.14.1.1-2
 - Add JDK-8275535 patch to fix LDAP authentication issue.
 - Resolves: rhbz#2055344
