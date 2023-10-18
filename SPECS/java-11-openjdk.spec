@@ -78,6 +78,9 @@
 %global build_loop1 %{nil}
 %endif
 
+# Indicates whether this is the default JDK on this version of RHEL
+%global is_system_jdk 0
+
 %global aarch64         aarch64 arm64 armv8
 # we need to distinguish between big and little endian PPC64
 %global ppc64le         ppc64le
@@ -88,6 +91,8 @@
 %global debug_arches    %{ix86} x86_64 sparcv9 sparc64 %{aarch64} %{power64} s390x
 # Set of architectures with a Just-In-Time (JIT) compiler
 %global jit_arches      %{debug_arches} %{arm}
+# Set of architectures which use the Zero assembler port (!jit_arches)
+%global zero_arches ppc s390
 # Set of architectures which run a full bootstrap cycle
 %global bootstrap_arches %{jit_arches}
 # Set of architectures which support SystemTap tapsets
@@ -271,7 +276,7 @@
 # New Version-String scheme-style defines
 %global featurever 11
 %global interimver 0
-%global updatever 20
+%global updatever 21
 %global patchver 0
 # buildjdkver is usually same as %%{featurever},
 # but in time of bootstrap of next jdk, it is featurever-1,
@@ -299,7 +304,7 @@
 %global oj_vendor_bug_url  https://bugzilla.redhat.com/enter_bug.cgi?product=Fedora&component=%{name}&version=%{fedora}
 %else
 %if 0%{?rhel}
-%global oj_vendor_bug_url  https://bugzilla.redhat.com/enter_bug.cgi?product=Red%20Hat%20Enterprise%20Linux%20%{rhel}&component=%{name}
+%global oj_vendor_bug_url https://access.redhat.com/support/cases/
 %else
 %global oj_vendor_bug_url  https://bugzilla.redhat.com/enter_bug.cgi
 %endif
@@ -309,27 +314,29 @@
 
 # Define IcedTea version used for SystemTap tapsets and desktop file
 %global icedteaver      3.15.0
+# Define JDK versions
+%global javaver         %{featurever}
+%global newjavaver %{featurever}.%{interimver}.%{updatever}.%{patchver}
+# Strip up to 6 trailing zeros in newjavaver, as the JDK does, to get the correct version used in filenames
+%global filever %(svn=%{newjavaver}; for i in 1 2 3 4 5 6 ; do svn=${svn%%.0} ; done; echo ${svn})
+# The tag used to create the OpenJDK tarball
+%global vcstag jdk-%{filever}+%{buildver}%{?tagsuffix:-%{tagsuffix}}
 
 # Standard JPackage naming and versioning defines
 %global origin          openjdk
 %global origin_nice     OpenJDK
-%global top_level_dir_name   %{origin}
+%global top_level_dir_name   %{vcstag}
 %global top_level_dir_name_backup %{top_level_dir_name}-backup
-%global buildver        8
+%global buildver        9
 %global rpmrelease      1
 #%%global tagsuffix      %%{nil}
 # priority must be 7 digits in total
-# setting to 1, so debug ones can have 0
+%if %is_system_jdk
+%global priority %( printf '%02d%02d%02d%02d' %{featurever} %{interimver} %{updatever} %{buildver} )
+%else
+# for non-default using 1, so slowdebugs can have 0
 %global priority 00000%{interimver}1
-%global newjavaver %{featurever}.%{interimver}.%{updatever}.%{patchver}
-
-# Strip up to 6 trailing zeros in newjavaver, as the JDK does, to get the correct version used in filenames
-%global filever %(svn=%{newjavaver}; for i in 1 2 3 4 5 6 ; do svn=${svn%%.0} ; done; echo ${svn})
-
-# The tag used to create the OpenJDK tarball
-%global vcstag jdk-%{filever}+%{buildver}%{?tagsuffix:-%{tagsuffix}}
-
-%global javaver         %{featurever}
+%endif
 
 # Define milestone (EA for pre-releases, GA for releases)
 # Release will be (where N is usually a number starting at 1):
@@ -414,6 +421,7 @@ alternatives \\
   --install %{_bindir}/java java %{jrebindir %%1}/java $PRIORITY  --family %{name}.%{_arch} \\
   --slave %{_jvmdir}/jre jre %{_jvmdir}/%{sdkdir %%1} \\
   --slave %{_bindir}/%{alt_java_name} %{alt_java_name} %{jrebindir %%1}/%{alt_java_name} \\
+  --slave %{_bindir}/jcmd jcmd %{jrebindir %%1}/jcmd \\
   --slave %{_bindir}/jjs jjs %{jrebindir %%1}/jjs \\
   --slave %{_bindir}/keytool keytool %{jrebindir %%1}/keytool \\
   --slave %{_bindir}/pack200 pack200 %{jrebindir %%1}/pack200 \\
@@ -424,6 +432,8 @@ alternatives \\
   %{_mandir}/man1/java-%{uniquesuffix %%1}.1$ext \\
   --slave %{_mandir}/man1/%{alt_java_name}.1$ext %{alt_java_name}.1$ext \\
   %{_mandir}/man1/%{alt_java_name}-%{uniquesuffix %%1}.1$ext \\
+  --slave %{_mandir}/man1/jcmd.1$ext jcmd.1$ext \\
+  %{_mandir}/man1/jcmd-%{uniquesuffix %%1}.1$ext \\
   --slave %{_mandir}/man1/jjs.1$ext jjs.1$ext \\
   %{_mandir}/man1/jjs-%{uniquesuffix %%1}.1$ext \\
   --slave %{_mandir}/man1/keytool.1$ext keytool.1$ext \\
@@ -496,13 +506,14 @@ alternatives \\
   --slave %{_bindir}/jlink jlink %{sdkbindir %%1}/jlink \\
   --slave %{_bindir}/jmod jmod %{sdkbindir %%1}/jmod \\
 %ifarch %{sa_arches}
+%ifnarch %{zero_arches}
   --slave %{_bindir}/jhsdb jhsdb %{sdkbindir %%1}/jhsdb \\
+%endif
 %endif
   --slave %{_bindir}/jar jar %{sdkbindir %%1}/jar \\
   --slave %{_bindir}/jarsigner jarsigner %{sdkbindir %%1}/jarsigner \\
   --slave %{_bindir}/javadoc javadoc %{sdkbindir %%1}/javadoc \\
   --slave %{_bindir}/javap javap %{sdkbindir %%1}/javap \\
-  --slave %{_bindir}/jcmd jcmd %{sdkbindir %%1}/jcmd \\
   --slave %{_bindir}/jconsole jconsole %{sdkbindir %%1}/jconsole \\
   --slave %{_bindir}/jdb jdb %{sdkbindir %%1}/jdb \\
   --slave %{_bindir}/jdeps jdeps %{sdkbindir %%1}/jdeps \\
@@ -529,8 +540,6 @@ alternatives \\
   %{_mandir}/man1/javadoc-%{uniquesuffix %%1}.1$ext \\
   --slave %{_mandir}/man1/javap.1$ext javap.1$ext \\
   %{_mandir}/man1/javap-%{uniquesuffix %%1}.1$ext \\
-  --slave %{_mandir}/man1/jcmd.1$ext jcmd.1$ext \\
-  %{_mandir}/man1/jcmd-%{uniquesuffix %%1}.1$ext \\
   --slave %{_mandir}/man1/jconsole.1$ext jconsole.1$ext \\
   %{_mandir}/man1/jconsole-%{uniquesuffix %%1}.1$ext \\
   --slave %{_mandir}/man1/jdb.1$ext jdb.1$ext \\
@@ -643,6 +652,7 @@ exit 0
 %dir %{_jvmdir}/%{sdkdir %%1}/bin
 %{_jvmdir}/%{sdkdir %%1}/bin/java
 %{_jvmdir}/%{sdkdir %%1}/bin/%{alt_java_name}
+%{_jvmdir}/%{sdkdir %%1}/bin/jcmd
 %{_jvmdir}/%{sdkdir %%1}/bin/jjs
 %{_jvmdir}/%{sdkdir %%1}/bin/keytool
 %{_jvmdir}/%{sdkdir %%1}/bin/pack200
@@ -691,7 +701,9 @@ exit 0
 %{_jvmdir}/%{sdkdir %%1}/lib/librmi.so
 # Some architectures don't have the serviceability agent
 %ifarch %{sa_arches}
+%ifnarch %{zero_arches}
 %{_jvmdir}/%{sdkdir %%1}/lib/libsaproc.so
+%endif
 %endif
 %{_jvmdir}/%{sdkdir %%1}/lib/libsctp.so
 %{_jvmdir}/%{sdkdir %%1}/lib/libsunec.so
@@ -703,6 +715,7 @@ exit 0
 %{_jvmdir}/%{sdkdir %%1}/lib/jfr/profile.jfc
 %{_mandir}/man1/java-%{uniquesuffix %%1}.1*
 %{_mandir}/man1/%{alt_java_name}-%{uniquesuffix %%1}.1*
+%{_mandir}/man1/jcmd-%{uniquesuffix %%1}.1*
 %{_mandir}/man1/jjs-%{uniquesuffix %%1}.1*
 %{_mandir}/man1/keytool-%{uniquesuffix %%1}.1*
 %{_mandir}/man1/pack200-%{uniquesuffix %%1}.1*
@@ -750,7 +763,6 @@ exit 0
 %{_jvmdir}/%{sdkdir %%1}/bin/javadoc
 %{_jvmdir}/%{sdkdir %%1}/bin/javap
 %{_jvmdir}/%{sdkdir %%1}/bin/jconsole
-%{_jvmdir}/%{sdkdir %%1}/bin/jcmd
 %{_jvmdir}/%{sdkdir %%1}/bin/jdb
 %{_jvmdir}/%{sdkdir %%1}/bin/jdeps
 %{_jvmdir}/%{sdkdir %%1}/bin/jdeprscan
@@ -758,7 +770,9 @@ exit 0
 %{_jvmdir}/%{sdkdir %%1}/bin/jimage
 # Some architectures don't have the serviceability agent
 %ifarch %{sa_arches}
+%ifnarch %{zero_arches}
 %{_jvmdir}/%{sdkdir %%1}/bin/jhsdb
+%endif
 %endif
 %{_jvmdir}/%{sdkdir %%1}/bin/jinfo
 %{_jvmdir}/%{sdkdir %%1}/bin/jlink
@@ -787,7 +801,6 @@ exit 0
 %{_mandir}/man1/javadoc-%{uniquesuffix %%1}.1*
 %{_mandir}/man1/javap-%{uniquesuffix %%1}.1*
 %{_mandir}/man1/jconsole-%{uniquesuffix %%1}.1*
-%{_mandir}/man1/jcmd-%{uniquesuffix %%1}.1*
 %{_mandir}/man1/jdb-%{uniquesuffix %%1}.1*
 %{_mandir}/man1/jdeps-%{uniquesuffix %%1}.1*
 %{_mandir}/man1/jinfo-%{uniquesuffix %%1}.1*
@@ -855,13 +868,15 @@ Recommends: gtk3%{?_isa}
 Provides: java-%{javaver}-%{origin}%1 = %{epoch}:%{version}-%{release}
 
 # Standard JPackage base provides
-#Provides: jre = %{javaver}%1
-#Provides: jre-%{origin}%1 = %{epoch}:%{version}-%{release}
 Provides: jre-%{javaver}%1 = %{epoch}:%{version}-%{release}
 Provides: jre-%{javaver}-%{origin}%1 = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}%1 = %{epoch}:%{version}-%{release}
-#Provides: java-%{origin}%1 = %{epoch}:%{version}-%{release}
-#Provides: java%1 = %{epoch}:%{javaver}
+%if %is_system_jdk
+Provides: java-%{origin}%1 = %{epoch}:%{version}-%{release}
+Provides: jre-%{origin}%1 = %{epoch}:%{version}-%{release}
+Provides: java%1 = %{epoch}:%{version}-%{release}
+Provides: jre%1 = %{epoch}:%{version}-%{release}
+%endif
 }
 
 %global java_headless_rpo() %{expand:
@@ -869,8 +884,8 @@ Provides: java-%{javaver}%1 = %{epoch}:%{version}-%{release}
 Requires: ca-certificates
 # Require javapackages-tools for ownership of /usr/lib/jvm/ and macros
 Requires: javapackages-tools
-# 2022g required as of JDK-8297804
-Requires: tzdata-java >= 2022g
+# 2023c required as of JDK-8305113
+Requires: tzdata-java >= 2023c
 # for support of kernel stream control
 # libsctp.so.1 is being `dlopen`ed on demand
 %if 0%{?rhel} >= 8
@@ -898,21 +913,19 @@ Requires(postun): %{_sbindir}/alternatives
 # in version 1.7 and higher for --family switch
 Requires(postun):   chkconfig >= 1.7
 
-# rhel7 do not have weak depndencies
+# rhel7 does not have weak dependencies
 
 # Standard JPackage base provides
-#Provides: jre-headless%1 = %{epoch}:%{javaver}
 Provides: jre-%{javaver}-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
-#Provides: jre-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
 Provides: jre-%{javaver}-headless%1 = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}-headless%1 = %{epoch}:%{version}-%{release}
-#Provides: java-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
-#Provides: java-headless%1 = %{epoch}:%{javaver}
-
-# https://bugzilla.redhat.com/show_bug.cgi?id=1312019
-Provides: /usr/bin/jjs
-
+%if %is_system_jdk
+Provides: java-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
+Provides: jre-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
+Provides: jre-headless%1 = %{epoch}:%{version}-%{release}
+Provides: java-headless%1 = %{epoch}:%{version}-%{release}
+%endif
 }
 
 %global java_devel_rpo() %{expand:
@@ -929,20 +942,21 @@ Requires(postun): %{_sbindir}/alternatives
 Requires(postun):   chkconfig >= 1.7
 
 # Standard JPackage devel provides
-Provides: java-sdk-%{javaver}-%{origin}%1 = %{epoch}:%{version}
-Provides: java-sdk-%{javaver}%1 = %{epoch}:%{version}
-#Provides: java-sdk-%{origin}%1 = %{epoch}:%{version}
-#Provides: java-sdk%1 = %{epoch}:%{javaver}
-Provides: java-%{javaver}-devel%1 = %{epoch}:%{version}
-Provides: java-%{javaver}-%{origin}-devel%1 = %{epoch}:%{version}
-#Provides: java-devel-%{origin}%1 = %{epoch}:%{version}
-#Provides: java-devel%1 = %{epoch}:%{javaver}
-
+Provides: java-sdk-%{javaver}-%{origin}%1 = %{epoch}:%{version}-%{release}
+Provides: java-sdk-%{javaver}%1 = %{epoch}:%{version}-%{release}
+Provides: java-%{javaver}-devel%1 = %{epoch}:%{version}-%{release}
+Provides: java-%{javaver}-%{origin}-devel%1 = %{epoch}:%{version}-%{release}
+%if %is_system_jdk
+Provides: java-devel-%{origin}%1 = %{epoch}:%{version}-%{release}
+Provides: java-sdk-%{origin}%1 = %{epoch}:%{version}-%{release}
+Provides: java-devel%1 = %{epoch}:%{version}-%{release}
+Provides: java-sdk%1 = %{epoch}:%{version}-%{release}
+%endif
 }
 
 %define java_static_libs_rpo() %{expand:
-Requires:         %{name}-devel%{?1}%{?_isa} = %{epoch}:%{version}-%{release}
-OrderWithRequires: %{name}-headless%{?1}%{?_isa} = %{epoch}:%{version}-%{release}
+Requires:         %{name}-devel%1%{?_isa} = %{epoch}:%{version}-%{release}
+OrderWithRequires: %{name}-headless%1%{?_isa} = %{epoch}:%{version}-%{release}
 }
 
 %define java_jmods_rpo() %{expand:
@@ -961,9 +975,11 @@ Provides: java-%{javaver}-%{origin}-jmods%1 = %{epoch}:%{version}-%{release}
 Requires: %{name}%1%{?_isa} = %{epoch}:%{version}-%{release}
 OrderWithRequires: %{name}-headless%1%{?_isa} = %{epoch}:%{version}-%{release}
 
-Provides: java-demo%1 = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}-demo%1 = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}-%{origin}-demo%1 = %{epoch}:%{version}-%{release}
+%if %is_system_jdk
+Provides: java-demo%1 = %{epoch}:%{version}-%{release}
+%endif
 
 }
 
@@ -979,9 +995,11 @@ Requires(postun): %{_sbindir}/alternatives
 Requires(postun):   chkconfig >= 1.7
 
 # Standard JPackage javadoc provides.
-Provides: java-javadoc%1 = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}-javadoc%1 = %{epoch}:%{version}-%{release}
 Provides: java-%{javaver}-%{origin}-javadoc%1 = %{epoch}:%{version}-%{release}
+%if %is_system_jdk
+Provides: java-javadoc%1 = %{epoch}:%{version}-%{release}
+%endif
 }
 
 %global java_src_rpo() %{expand:
@@ -1035,7 +1053,7 @@ URL:      http://openjdk.java.net/
 
 # to regenerate source0 (jdk) run update_package.sh
 # update_package.sh contains hard-coded repos, revisions, tags, and projects to regenerate the source archives
-Source0: openjdk-jdk%{featurever}u-%{vcstag}-4curve.tar.xz
+Source0: openjdk-jdk%{featurever}u-%{vcstag}.tar.xz
 
 # Use 'icedtea_sync.sh' to update the following
 # They are based on code contained in the IcedTea project (3.x).
@@ -1072,17 +1090,13 @@ Source18: TestTranslations.java
 #
 ############################################
 
-# NSS via SunPKCS11 Provider (disabled comment
-# due to memory leak).
-Patch1000: rh1648249-add_commented_out_nss_cfg_provider_to_java_security.patch
-
 # Ignore AWTError when assistive technologies are loaded
 Patch1:    rh1648242-accessible_toolkit_crash_do_not_break_jvm.patch
+# NSS via SunPKCS11 Provider (disabled due to memory leak).
+Patch1000: rh1648249-add_commented_out_nss_cfg_provider_to_java_security.patch
 # Restrict access to java-atk-wrapper classes
 Patch2:    rh1648644-java_access_bridge_privileged_security.patch
 Patch3:    rh649512-remove_uses_of_far_in_jpeg_libjpeg_turbo_1_4_compat_for_jdk10_and_up.patch
-# Follow system wide crypto policy RHBZ#1249083
-Patch4:    pr3183-rh1340845-support_fedora_rhel_system_crypto_policy.patch
 # RH1750419: Enable build of speculative store bypass hardened alt-java (CVE-2018-3639)
 Patch600: rh1750419-redhat_alt_java.patch
 
@@ -1119,13 +1133,25 @@ Patch7: jdk8009550-rh910107-search_for_versioned_libpcsclite.patch
 
 #############################################
 #
-# Patches appearing in 11.0.20
+# Patches appearing in 11.0.21
 #
 # This section includes patches which are present
 # in the listed OpenJDK 8u release and should be
 # able to be removed once that release is out
 # and used by this RPM.
 #############################################
+
+#############################################
+#
+# Patches appearing in 11.0.22
+#
+# This section includes patches which are present
+# in the listed OpenJDK 8u release and should be
+# able to be removed once that release is out
+# and used by this RPM.
+#############################################
+# JDK-8312489, OJ2095: Increase jdk.jar.maxSignatureFileSize default which is too low for JARs such as WhiteSource/Mend unified agent jar
+Patch2000: jdk8312489-max_sig_default_increase.patch
 
 BuildRequires: autoconf
 BuildRequires: automake
@@ -1140,13 +1166,6 @@ BuildRequires: freetype-devel
 BuildRequires: giflib-devel
 BuildRequires: gcc-c++
 BuildRequires: gdb
-%ifarch %{arm}
-BuildRequires: devtoolset-7-build
-BuildRequires: devtoolset-7-binutils
-BuildRequires: devtoolset-7-gcc
-BuildRequires: devtoolset-7-gcc-c++
-BuildRequires: devtoolset-7-gdb
-%endif
 BuildRequires: gtk2-devel
 # LCMS on rhel7 is older then LCMS in intree JDK
 BuildRequires: lcms2-devel
@@ -1166,7 +1185,7 @@ BuildRequires: zip
 BuildRequires: javapackages-tools
 BuildRequires: java-%{buildjdkver}-openjdk-devel
 # Zero-assembler build requirement
-%ifnarch %{jit_arches}
+%ifarch %{zero_arches}
 BuildRequires: libffi-devel
 %endif
 # 2023c required as of JDK-8305113
@@ -1464,12 +1483,16 @@ pushd %{top_level_dir_name}
 %patch1 -p1
 %patch2 -p1
 %patch3 -p1
-%patch4 -p1
+# nss.cfg PKCS11 support; must come last as it also alters java.security
+%patch1000 -p1
+# Allow PCSC library to work with the versioned so
 %patch7 -p1
+# JDK-8312489 backport, coming in 11.0.22
+%patch2000 -p1
+# alt-java
+%patch600 -p1
 popd # openjdk
 
-%patch1000
-%patch600
 
 # Extract systemtap tapsets
 %if %{with_systemtap}
@@ -1518,10 +1541,6 @@ sed -e "s:@NSS_LIBDIR@:%{NSS_LIBDIR}:g" %{SOURCE11} > nss.cfg
 
 
 %build
-%ifarch %{arm}
-%{?enable_devtoolset7:%{enable_devtoolset7}}
-%endif
-
 # How many CPU's do we have?
 export NUM_PROC=%(/usr/bin/getconf _NPROCESSORS_ONLN 2> /dev/null || :)
 export NUM_PROC=${NUM_PROC:-1}
@@ -1539,12 +1558,12 @@ export CFLAGS="$CFLAGS -mieee"
 
 # We use ourcppflags because the OpenJDK build seems to
 # pass EXTRA_CFLAGS to the HotSpot C++ compiler...
-# Explicitly set the C++ standard as the default has changed on GCC >= 6
-EXTRA_CFLAGS="%ourcppflags -std=gnu++98 -Wno-error -fno-delete-null-pointer-checks"
-EXTRA_CPP_FLAGS="%ourcppflags -std=gnu++98 -fno-delete-null-pointer-checks"
+EXTRA_CFLAGS="%ourcppflags"
+EXTRA_CPP_FLAGS="%ourcppflags"
 %ifarch %{ix86}
-EXTRA_CFLAGS="${EXTRA_CFLAGS} -mstackrealign"
-EXTRA_CPP_FLAGS="${EXTRA_CPP_FLAGS} -mstackrealign"
+# Align stack boundary on x86_32
+EXTRA_CFLAGS="${EXTRA_CFLAGS} -mincoming-stack-boundary=2 -mpreferred-stack-boundary=4"
+EXTRA_CPP_FLAGS="${EXTRA_CPP_FLAGS} -mincoming-stack-boundary=2 -mpreferred-stack-boundary=4"
 %endif
 
 %ifarch %{power64} ppc
@@ -1552,7 +1571,7 @@ EXTRA_CPP_FLAGS="${EXTRA_CPP_FLAGS} -mstackrealign"
 EXTRA_CFLAGS="$EXTRA_CFLAGS -fno-strict-aliasing"
 %endif
 EXTRA_ASFLAGS="${EXTRA_CFLAGS}"
-export EXTRA_CFLAGS EXTRA_ASFLAGS
+export EXTRA_CFLAGS EXTRA_CPP_FLAGS EXTRA_ASFLAGS
 
 function buildjdk() {
     local outputdir=${1}
@@ -1577,7 +1596,7 @@ function buildjdk() {
     pushd ${outputdir}
 
     bash ${top_dir_abs_src_path}/configure \
-%ifnarch %{jit_arches}
+%ifarch %{zero_arches}
     --with-jvm-variants=zero \
 %endif
 %ifarch %{ppc64le}
@@ -2113,9 +2132,57 @@ require "copy_jdk_configs.lua"
 # important note, see https://bugzilla.redhat.com/show_bug.cgi?id=1038092 for whole issue
 # all config/noreplace files (and more) have to be declared in pretrans. See pretrans
 %{files_jre_headless %{nil}}
+# RHEL-11313; alternatives not owned by packages
+%if %is_system_jdk
+%ghost %{_bindir}/java
+%ghost %{_jvmdir}/jre
+%ghost %{_bindir}/%{alt_java_name}
+%ghost %{_bindir}/jcmd
+%ghost %{_bindir}/jjs
+%ghost %{_bindir}/keytool
+%ghost %{_bindir}/pack200
+%ghost %{_bindir}/rmid
+%ghost %{_bindir}/rmiregistry
+%ghost %{_bindir}/unpack200
+%ghost %{_jvmdir}/jre-%{origin}
+%ghost %{_jvmdir}/jre-%{javaver}
+%ghost %{_jvmdir}/jre-%{javaver}-%{origin}
+%endif
 
 %files devel
 %{files_devel %{nil}}
+# RHEL-11313; alternatives not owned by packages
+%if %is_system_jdk
+%ghost %{_bindir}/javac
+%ghost %{_jvmdir}/java
+%ghost %{_bindir}/jaotc
+%ghost %{_bindir}/jlink
+%ghost %{_bindir}/jmod
+%ghost %{_bindir}/jhsdb
+%ghost %{_bindir}/jar
+%ghost %{_bindir}/jarsigner
+%ghost %{_bindir}/javadoc
+%ghost %{_bindir}/javap
+%ghost %{_bindir}/jconsole
+%ghost %{_bindir}/jdb
+%ghost %{_bindir}/jdeps
+%ghost %{_bindir}/jdeprscan
+%ghost %{_bindir}/jfr
+%ghost %{_bindir}/jimage
+%ghost %{_bindir}/jinfo
+%ghost %{_bindir}/jmap
+%ghost %{_bindir}/jps
+%ghost %{_bindir}/jrunscript
+%ghost %{_bindir}/jshell
+%ghost %{_bindir}/jstack
+%ghost %{_bindir}/jstat
+%ghost %{_bindir}/jstatd
+%ghost %{_bindir}/rmic
+%ghost %{_bindir}/serialver
+%ghost %{_jvmdir}/java-%{origin}
+%ghost %{_jvmdir}/java-%{javaver}
+%ghost %{_jvmdir}/java-%{javaver}-%{origin}
+%endif
 
 %if %{include_staticlibs}
 %files static-libs
@@ -2133,13 +2200,22 @@ require "copy_jdk_configs.lua"
 
 %files javadoc
 %{files_javadoc %{nil}}
+# RHEL-11313; alternatives not owned by packages
+%if %is_system_jdk
+%ghost %{_javadocdir}/java
+%endif
 
 # this puts huge file to /usr/share
-# unluckily ti is really a documentation file
+# unluckily it is really a documentation file
 # and unluckily it really is architecture-dependent, as eg. aot and grail are now x86_64 only
 # same for debug variant
 %files javadoc-zip
 %{files_javadoc_zip %{nil}}
+# RHEL-11313; alternatives not owned by packages
+%if %is_system_jdk
+%ghost %{_javadocdir}/java-zip
+%endif
+
 %endif
 
 %if %{include_debug_build}
@@ -2174,6 +2250,44 @@ require "copy_jdk_configs.lua"
 %endif
 
 %changelog
+* Fri Oct 13 2023 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.21.0.9-1
+- Update to jdk-11.0.21+9 (GA)
+- Update release notes to 11.0.21+9
+- Remove system crypto policy patch which doesn't belong on RHEL 7 with no system policies
+- Update generate_tarball.sh to be closer to upstream vanilla script inc. no more ECC removal
+- Update bug URL for RHEL to point to the Red Hat customer portal
+- Change top_level_dir_name to use the VCS tag, matching new upstream release style tarball
+- Apply all patches using -p1
+- Drop local backport of JDK-8243210 which is upstream from 11.0.21+2
+- Add missing JFR alternative ghost
+- Move jcmd to the headless package
+- Replace -mstackrealign with -mincoming-stack-boundary=2 -mpreferred-stack-boundary=4 on x86_32 for stack alignment
+- Disable the serviceability agent on Zero architectures even when the architecture itself is supported
+- ** This tarball is embargoed until 2023-10-17 @ 1pm PT. **
+- Resolves: RHEL-12217
+- Resolves: RHEL-12910
+- Resolves: RHEL-12913
+- Resolves: RHEL-11320
+- Resolves: RHEL-13227
+- Resolves: RHEL-13217
+
+* Fri Oct 13 2023 Jiri Vanek <jvanek@redhat.com> - 1:11.0.21.0.9-1
+- For non debug subpackages, ghosted all alternatives (rhbz1649776)
+- For non system JDKs, if-outed versionless provides.
+- Aligned versions to be %%{epoch}:%%{version}-%%{release} instead of chaotic
+- Related: RHEL-11320
+
+* Tue Sep 05 2023 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.20.1.1-1
+- Update to jdk-11.0.20.1+1 (GA)
+- Update release notes to 11.0.20.1+1
+- Add backport of JDK-8312489 already upstream in 11.0.22 (see OPENJDK-2095)
+- Add backport of JDK-8243210 already upstream in 11.0.21 (see RH2229269)
+- Update openjdk_news script to specify subdirectory last
+- Add missing discover_trees script required by openjdk_news
+- Synchronise runtime and buildtime tzdata requirements
+- Update README.md to match the version in later RHEL releases
+- Resolves: rhbz#2236229
+
 * Wed Jul 12 2023 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.20.0.8-1
 - Update to jdk-11.0.20.0+8 (GA)
 - Update release notes to 11.0.20.0+8
