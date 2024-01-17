@@ -276,7 +276,7 @@
 # New Version-String scheme-style defines
 %global featurever 11
 %global interimver 0
-%global updatever 21
+%global updatever 22
 %global patchver 0
 # buildjdkver is usually same as %%{featurever},
 # but in time of bootstrap of next jdk, it is featurever-1,
@@ -327,7 +327,7 @@
 %global origin_nice     OpenJDK
 %global top_level_dir_name   %{vcstag}
 %global top_level_dir_name_backup %{top_level_dir_name}-backup
-%global buildver        9
+%global buildver        7
 %global rpmrelease      1
 #%%global tagsuffix      %%{nil}
 # priority must be 7 digits in total
@@ -874,8 +874,8 @@ Provides: java-%{javaver}%1 = %{epoch}:%{version}-%{release}
 %if %is_system_jdk
 Provides: java-%{origin}%1 = %{epoch}:%{version}-%{release}
 Provides: jre-%{origin}%1 = %{epoch}:%{version}-%{release}
-Provides: java%1 = %{epoch}:%{version}-%{release}
-Provides: jre%1 = %{epoch}:%{version}-%{release}
+Provides: java%1 = %{epoch}:%{javaver}
+Provides: jre%1 = %{epoch}:%{javaver}
 %endif
 }
 
@@ -923,8 +923,8 @@ Provides: java-%{javaver}-headless%1 = %{epoch}:%{version}-%{release}
 %if %is_system_jdk
 Provides: java-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
 Provides: jre-%{origin}-headless%1 = %{epoch}:%{version}-%{release}
-Provides: jre-headless%1 = %{epoch}:%{version}-%{release}
-Provides: java-headless%1 = %{epoch}:%{version}-%{release}
+Provides: jre-headless%1 = %{epoch}:%{javaver}
+Provides: java-headless%1 = %{epoch}:%{javaver}
 %endif
 }
 
@@ -949,8 +949,8 @@ Provides: java-%{javaver}-%{origin}-devel%1 = %{epoch}:%{version}-%{release}
 %if %is_system_jdk
 Provides: java-devel-%{origin}%1 = %{epoch}:%{version}-%{release}
 Provides: java-sdk-%{origin}%1 = %{epoch}:%{version}-%{release}
-Provides: java-devel%1 = %{epoch}:%{version}-%{release}
-Provides: java-sdk%1 = %{epoch}:%{version}-%{release}
+Provides: java-devel%1 = %{epoch}:%{javaver}
+Provides: java-sdk%1 = %{epoch}:%{javaver}
 %endif
 }
 
@@ -1133,25 +1133,13 @@ Patch7: jdk8009550-rh910107-search_for_versioned_libpcsclite.patch
 
 #############################################
 #
-# Patches appearing in 11.0.21
+# Patches appearing in the next release
 #
 # This section includes patches which are present
-# in the listed OpenJDK 8u release and should be
+# in the listed OpenJDK 11u release and should be
 # able to be removed once that release is out
 # and used by this RPM.
 #############################################
-
-#############################################
-#
-# Patches appearing in 11.0.22
-#
-# This section includes patches which are present
-# in the listed OpenJDK 8u release and should be
-# able to be removed once that release is out
-# and used by this RPM.
-#############################################
-# JDK-8312489, OJ2095: Increase jdk.jar.maxSignatureFileSize default which is too low for JARs such as WhiteSource/Mend unified agent jar
-Patch2000: jdk8312489-max_sig_default_increase.patch
 
 BuildRequires: autoconf
 BuildRequires: automake
@@ -1166,13 +1154,6 @@ BuildRequires: freetype-devel
 BuildRequires: giflib-devel
 BuildRequires: gcc-c++
 BuildRequires: gdb
-%ifarch %{arm}
-BuildRequires: devtoolset-7-build
-BuildRequires: devtoolset-7-binutils
-BuildRequires: devtoolset-7-gcc
-BuildRequires: devtoolset-7-gcc-c++
-BuildRequires: devtoolset-7-gdb
-%endif
 BuildRequires: gtk2-devel
 # LCMS on rhel7 is older then LCMS in intree JDK
 BuildRequires: lcms2-devel
@@ -1494,8 +1475,6 @@ pushd %{top_level_dir_name}
 %patch1000 -p1
 # Allow PCSC library to work with the versioned so
 %patch7 -p1
-# JDK-8312489 backport, coming in 11.0.22
-%patch2000 -p1
 # alt-java
 %patch600 -p1
 popd # openjdk
@@ -1548,10 +1527,6 @@ sed -e "s:@NSS_LIBDIR@:%{NSS_LIBDIR}:g" %{SOURCE11} > nss.cfg
 
 
 %build
-%ifarch %{arm}
-%{?enable_devtoolset7:%{enable_devtoolset7}}
-%endif
-
 # How many CPU's do we have?
 export NUM_PROC=%(/usr/bin/getconf _NPROCESSORS_ONLN 2> /dev/null || :)
 export NUM_PROC=${NUM_PROC:-1}
@@ -2261,6 +2236,24 @@ require "copy_jdk_configs.lua"
 %endif
 
 %changelog
+* Wed Jan 10 2024 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.22.0.7-1
+- Update to jdk-11.0.22+7 (GA)
+- Update release notes to 11.0.22+7
+- Switch to GA mode for release
+- ** This tarball is embargoed until 2024-01-16 @ 1pm PT. **
+- Resolves: RHEL-20966
+
+* Mon Jan 08 2024 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.22.0.6-0.1.ea
+- Update to jdk-11.0.22+6 (EA)
+- Update release notes to 11.0.22+6
+- Switch to EA mode
+- Drop local copy of JDK-8312489 which is now included upstream
+- Resolves: RHEL-21031
+
+* Sat Dec 16 2023 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.21.0.9-2
+- Restore %%{epoch}:%%{javaver} versioning to jre, java, jre-headless, java-headless, java-devel & java-sdk
+- Resolves: RHEL-19642
+
 * Fri Oct 13 2023 Andrew Hughes <gnu.andrew@redhat.com> - 1:11.0.21.0.9-1
 - Update to jdk-11.0.21+9 (GA)
 - Update release notes to 11.0.21+9
